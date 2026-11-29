@@ -46,6 +46,17 @@ export async function descobrirEndereco({ latitude, longitude }) {
   }
 }
 
+/** A coleta só atende Irecê–BA (mesma faixa de CEP validada no backend). */
+const CEP_INICIAL_IRECE = 44900000;
+const CEP_FINAL_IRECE = 44909999;
+
+export function cepEmIrece(cep) {
+  const d = cep.replace(/\D/g, '');
+  if (d.length !== 8) return false;
+  const n = Number(d);
+  return n >= CEP_INICIAL_IRECE && n <= CEP_FINAL_IRECE;
+}
+
 export function formatarCep(valor) {
   const d = valor.replace(/\D/g, '').slice(0, 8);
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
