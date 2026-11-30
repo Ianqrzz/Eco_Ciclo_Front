@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ApiError, criarSolicitacao } from '../api';
 import camera from '../assets/icons/camera.svg';
 import localizar from '../assets/icons/localizar.svg';
-import { Erro, Icone, Marca, SemSessao } from '../componentes';
-import { descobrirEndereco, formatarCep, obterPosicao } from '../localizacao';
+import { Erro, Icone, Marca, NotificacaoBell, SemSessao } from '../componentes';
+import { cepEmIrece, descobrirEndereco, formatarCep, obterPosicao } from '../localizacao';
 import { LIMITE_ENTULHO_M3, RESIDUOS, infoResiduo } from '../residuos';
 import { lerUsuario, sair } from '../sessao';
+
 
 const TAMANHO_MAXIMO_FOTO = 5 * 1024 * 1024;
 
@@ -43,13 +44,23 @@ export default function SolicitarColeta() {
   );
 
   const ehEntulho = tipo === 'ENTULHO_REFORMA';
+  const residuo = infoResiduo(tipo);
+  const qtdMaxima = residuo?.quantidadeMaxima ?? 1;
   const qtd = Number(quantidade);
   const vol = Number(volume.replace(',', '.'));
   const descricaoOk = descricao.trim().length >= 2;
-  const quantidadeOk = Number.isInteger(qtd) && qtd >= 1;
+  const quantidadeOk = quantidade !== '' && Number.isInteger(qtd) && qtd >= 1 && qtd <= qtdMaxima;
+  const avisoQuantidade =
+    quantidade === '' || quantidadeOk
+      ? null
+      : qtd > qtdMaxima
+        ? `Máximo de ${qtdMaxima} unid. de ${residuo?.nome} por solicitação.`
+        : 'Informe uma quantidade inteira a partir de 1.';
   const volumeOk = !ehEntulho || (volume !== '' && vol > 0 && vol <= LIMITE_ENTULHO_M3);
   const mostrarEndereco = gps.tipo === 'ok' || gps.tipo === 'falhou';
-  const enderecoOk = cep.replace(/\D/g, '').length === 8 && logradouro.trim() !== '' && bairro.trim() !== '';
+  const cepCompleto = cep.replace(/\D/g, '').length === 8;
+  const cepOk = cepEmIrece(cep);
+  const enderecoOk = cepOk && logradouro.trim() !== '' && bairro.trim() !== '';
   const pronto = descricaoOk && quantidadeOk && volumeOk && foto !== null && enderecoOk;
 
   function escolherFoto(e) {
@@ -120,19 +131,22 @@ export default function SolicitarColeta() {
 
   const pendencias = [
     !descricaoOk && 'a descrição',
-    !quantidadeOk && 'a quantidade',
+    !quantidadeOk && `a quantidade (1 a ${qtdMaxima})`,
     !volumeOk && 'o volume (até 1 m³)',
     !foto && 'a foto',
-    !enderecoOk && (mostrarEndereco ? 'o endereço' : 'a localização'),
+    !enderecoOk && (!mostrarEndereco ? 'a localização' : cepCompleto && !cepOk ? 'um endereço de Irecê' : 'o endereço'),
   ].filter(Boolean);
 
   return (
     <main className="tela tela--solicitar">
       <header className="topo">
         <Marca />
+        <div className="topo__usuario-bloco">
+        <NotificacaoBell usuarioId={usuario.id} />
         <button type="button" className="topo__sair" onClick={sair}>
-          Sair
+        Sair
         </button>
+        </div>
       </header>
 
       <form className="bloco bloco--16" onSubmit={enviar} noValidate>
@@ -188,10 +202,12 @@ export default function SolicitarColeta() {
                 type="number"
                 inputMode="numeric"
                 min="1"
+                max={qtdMaxima}
                 step="1"
                 value={quantidade}
                 onChange={(e) => setQuantidade(e.target.value)}
-                aria-describedby="quantidade-unidade"
+                aria-invalid={avisoQuantidade !== null}
+                aria-describedby="quantidade-unidade quantidade-limite"
               />
               <span id="quantidade-unidade">unid.</span>
             </div>
@@ -219,6 +235,15 @@ export default function SolicitarColeta() {
             </div>
           )}
         </div>
+        {avisoQuantidade ? (
+          <p className="mensagem mensagem--aviso" id="quantidade-limite" role="status">
+            {avisoQuantidade}
+          </p>
+        ) : (
+          <p className="regiao" id="quantidade-limite">
+            {residuo?.nome}: até {qtdMaxima} unid. por solicitação.
+          </p>
+        )}
         {ehEntulho && (
           <p className="regiao" id="volume-limite">
             Entulho: máximo de 1 m³ por solicitação.
@@ -270,7 +295,16 @@ export default function SolicitarColeta() {
                   <label className="rotulo-campo" htmlFor="cep">
                     CEP *
                   </label>
-                  <input id="cep" className="entrada" inputMode="numeric" placeholder="44900-000" value={cep} onChange={(e) => setCep(formatarCep(e.target.value))} />
+                  <input
+                    id="cep"
+                    className="entrada"
+                    inputMode="numeric"
+                    placeholder="44900-000"
+                    value={cep}
+                    onChange={(e) => setCep(formatarCep(e.target.value))}
+                    aria-invalid={cepCompleto && !cepOk}
+                    aria-describedby="cep-area"
+                  />
                 </div>
                 <div className="bloco bloco--4">
                   <label className="rotulo-campo" htmlFor="numero">
@@ -291,6 +325,15 @@ export default function SolicitarColeta() {
                 </label>
                 <input id="bairro" className="entrada" value={bairro} onChange={(e) => setBairro(e.target.value)} />
               </div>
+              {cepCompleto && !cepOk ? (
+                <p className="mensagem mensagem--aviso" id="cep-area" role="status">
+                  No momento, a coleta atende apenas endereços de Irecê (CEP 44900-000 a 44909-999).
+                </p>
+              ) : (
+                <p className="regiao" id="cep-area">
+                  Atendemos apenas endereços de Irecê–BA.
+                </p>
+              )}
             </fieldset>
           )}
         </div>

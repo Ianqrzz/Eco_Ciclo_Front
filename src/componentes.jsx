@@ -1,5 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import logoCiclo from './assets/icons/logo-ciclo.svg';
+import {
+  listarNotificacoesUsuario,
+  marcarNotificacaoComoLida,
+  marcarTodasNotificacoesComoLidas,
+} from './api.js';
+
 
 /** Área de ícone com o tamanho do Figma; o SVG mantém as dimensões próprias, centralizado. */
 export function Icone({ src, area }) {
@@ -131,5 +137,134 @@ export function SemSessaoPrefeitura({ onAcessoDemo }) {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Sino de notificações do cidadão com contagem de alertas não lidos e disparo de Push nativo ao agendar coleta. */
+export function NotificacaoBell({ usuarioId }) {
+  const [notificacoes, setNotificacoes] = useState([]);
+  const [naoLidas, setNaoLidas] = useState(0);
+  const [aberto, setAberto] = useState(false);
+  const ultimoIdNotificadoRef = useRef(null);
+
+  useEffect(() => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }, []);
+
+  const carregarNotificacoes = async () => {
+    if (!usuarioId) return;
+    try {
+      const lista = await listarNotificacoesUsuario(usuarioId);
+      setNotificacoes(lista);
+      setNaoLidas(lista.filter((n) => !n.lida).length);
+
+      const maisRecente = lista[0];
+      if (
+        maisRecente &&
+        !maisRecente.lida &&
+        ultimoIdNotificadoRef.current !== null &&
+        maisRecente.id > ultimoIdNotificadoRef.current &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        new Notification(maisRecente.titulo, {
+          body: maisRecente.mensagem,
+          icon: logoCiclo,
+        });
+      }
+
+      if (maisRecente) {
+        ultimoIdNotificadoRef.current = maisRecente.id;
+      }
+    } catch {
+      // Silencia erro periódico de rede para não poluir a tela do morador
+    }
+  };
+
+  useEffect(() => {
+    carregarNotificacoes();
+    const intervalo = setInterval(carregarNotificacoes, 15000);
+    return () => clearInterval(intervalo);
+  }, [usuarioId]);
+
+  const handleMarcarLida = async (id) => {
+    await marcarNotificacaoComoLida(id);
+    carregarNotificacoes();
+  };
+
+  const handleMarcarTodas = async () => {
+    await marcarTodasNotificacoesComoLidas(usuarioId);
+    carregarNotificacoes();
+  };
+
+  const formatarData = (isoDate) => {
+    if (!isoDate) return '';
+    return new Date(isoDate).toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  return (
+    <div className="notificacao">
+      <button
+        type="button"
+        className="notificacao__botao"
+        onClick={() => setAberto((prev) => !prev)}
+        aria-label="Notificações"
+        aria-expanded={aberto}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        {naoLidas > 0 && <span className="notificacao__badge">{naoLidas}</span>}
+      </button>
+
+      {aberto && (
+        <div className="notificacao__painel">
+          <div className="notificacao__cabecalho">
+            <strong className="rotulo">Notificações</strong>
+            {naoLidas > 0 && (
+              <button type="button" className="topo__sair" onClick={handleMarcarTodas}>
+                Marcar todas como lidas
+              </button>
+            )}
+          </div>
+
+          {notificacoes.length === 0 ? (
+            <p className="notificacao__vazio">Nenhuma notificação até o momento.</p>
+          ) : (
+            notificacoes.map((item) => (
+              <div
+                key={item.id}
+                className={`notificacao__item ${item.lida ? '' : 'notificacao__item--nao-lida'}`}
+                onClick={() => !item.lida && handleMarcarLida(item.id)}
+              >
+                <div className="notificacao__item-topo">
+                  <span className="notificacao__titulo">{item.titulo}</span>
+                  {item.emailEnviado && (
+                    <span className="legenda" title="E-mail automático enviado">
+                      ✉️
+                    </span>
+                  )}
+                </div>
+                <p className="notificacao__mensagem">{item.mensagem}</p>
+                {item.dataRetiradaAgendada && (
+                  <span className="notificacao__data">
+                    Retirada: {formatarData(item.dataRetiradaAgendada)}
+                  </span>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
   );
 }

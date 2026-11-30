@@ -20,7 +20,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/solicitacao/:id" element={<Solicitacao />} />
         {/* RF03 e RF04: Painel exclusivo para a Prefeitura listar solicitações e gerenciar status */}
         <Route path="/prefeitura" element={<PainelPrefeitura />} />
-        <Route path="*" element={<Navigate to="/solicitar" replace />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
