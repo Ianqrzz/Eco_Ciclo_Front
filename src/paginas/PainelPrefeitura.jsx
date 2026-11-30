@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   aceitarSolicitacaoPrefeitura,
@@ -31,11 +31,65 @@ const STATUS_CONFIG = {
   REJEITADA: { rotulo: 'Rejeitada', classe: 'status--rejeitada', acaoPermitida: false },
 };
 
+const TIPO_DATA_OPCOES = [
+  { valor: 'DATA_SOLICITACAO', rotulo: 'Data da solicitação' },
+  { valor: 'DATA_AGENDADA', rotulo: 'Data agendada' },
+  { valor: 'DATA_CONCLUSAO', rotulo: 'Data de conclusão' },
+];
+
+const ATALHOS_PERIODO = [
+  { id: 'TODOS', rotulo: 'Todo o período' },
+  { id: 'HOJE', rotulo: 'Hoje' },
+  { id: '7_DIAS', rotulo: 'Últimos 7 dias' },
+  { id: '30_DIAS', rotulo: 'Últimos 30 dias' },
+  { id: 'ESTE_MES', rotulo: 'Este mês' },
+];
+
+const ORDENACAO_OPCOES = [
+  { valor: 'dataSolicitacao,desc', rotulo: 'Solicitação mais recente' },
+  { valor: 'dataSolicitacao,asc', rotulo: 'Solicitação mais antiga' },
+  { valor: 'dataAgendada,asc', rotulo: 'Agendamento mais próximo' },
+  { valor: 'dataAgendada,desc', rotulo: 'Agendamento mais distante' },
+];
+
 function formatarData(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
   const dois = (n) => String(n).padStart(2, '0');
   return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()} às ${dois(d.getHours())}:${dois(d.getMinutes())}`;
+}
+
+function formatarDataCurta(isoDate) {
+  if (!isoDate) return '';
+  const [ano, mes, dia] = isoDate.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+function formatarIsoLocal(data) {
+  const dois = (n) => String(n).padStart(2, '0');
+  return `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`;
+}
+
+function calcularIntervaloPreset(preset) {
+  if (preset === 'TODOS') return { inicio: '', fim: '' };
+  const hoje = new Date();
+  const fim = formatarIsoLocal(hoje);
+  if (preset === 'HOJE') return { inicio: fim, fim };
+  if (preset === '7_DIAS') {
+    const inicio = new Date(hoje);
+    inicio.setDate(hoje.getDate() - 6);
+    return { inicio: formatarIsoLocal(inicio), fim };
+  }
+  if (preset === '30_DIAS') {
+    const inicio = new Date(hoje);
+    inicio.setDate(hoje.getDate() - 29);
+    return { inicio: formatarIsoLocal(inicio), fim };
+  }
+  if (preset === 'ESTE_MES') {
+    const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    return { inicio: formatarIsoLocal(inicio), fim };
+  }
+  return { inicio: '', fim: '' };
 }
 
 export default function PainelPrefeitura() {
@@ -46,9 +100,11 @@ export default function PainelPrefeitura() {
   const [estatisticas, setEstatisticas] = useState(null);
   const [solicitacoes, setSolicitacoes] = useState([]);
   const [pagina, setPagina] = useState(0);
+  const [tamanhoPagina, setTamanhoPagina] = useState(10);
+  const [ordenacao, setOrdenacao] = useState('dataSolicitacao,desc');
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [totalElementos, setTotalElementos] = useState(0);
-  const [carregando, setCarregando] = useState(false);
+  const [chaveConcluida, setChaveConcluida] = useState('');
   const [erro, setErro] = useState(null);
   const [sucesso, setSucesso] = useState(null);
 
@@ -57,6 +113,9 @@ export default function PainelPrefeitura() {
   const [filtroTipoResiduo, setFiltroTipoResiduo] = useState('');
   const [filtroBairro, setFiltroBairro] = useState('');
   const [filtroTermo, setFiltroTermo] = useState('');
+  const [termoBuscado, setTermoBuscado] = useState('');
+  const [bairroBuscado, setBairroBuscado] = useState('');
+  const [filtroTipoData, setFiltroTipoData] = useState('DATA_SOLICITACAO');
   const [filtroDataInicio, setFiltroDataInicio] = useState('');
   const [filtroDataFim, setFiltroDataFim] = useState('');
 
@@ -78,65 +137,148 @@ export default function PainelPrefeitura() {
   // Gatilho para recarregar dados
   const [gatilhoBusca, setGatilhoBusca] = useState(0);
 
-  // Efeito de sincronização com a API (RF03)
-  useEffect(() => {
-    if (!usuario) return;
-    let ativo = true;
+  const intervaloDataInvalido = Boolean(
+    filtroDataInicio && filtroDataFim && filtroDataInicio > filtroDataFim,
+  );
 
-    obterEstatisticasPrefeitura()
+  const chaveBusca = `${gatilhoBusca}|${pagina}|${tamanhoPagina}|${ordenacao}|${filtroStatus}|${filtroTipoResiduo}|${bairroBuscado}|${termoBuscado}|${filtroTipoData}|${filtroDataInicio}|${filtroDataFim}`;
+  const carregando = Boolean(usuario) && !intervaloDataInvalido && chaveConcluida !== chaveBusca;
+
+  const atalhoPeriodoAtivo = useMemo(() => {
+    if (!filtroDataInicio && !filtroDataFim) return 'TODOS';
+    for (const atalho of ATALHOS_PERIODO) {
+      if (atalho.id === 'TODOS') continue;
+      const { inicio, fim } = calcularIntervaloPreset(atalho.id);
+      if (filtroDataInicio === inicio && filtroDataFim === fim) {
+        return atalho.id;
+      }
+    }
+    return 'PERSONALIZADO';
+  }, [filtroDataInicio, filtroDataFim]);
+
+  const bairrosSugeridos = useMemo(
+    () => Object.keys(estatisticas?.porBairro ?? {}).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [estatisticas],
+  );
+
+  const temFiltroDataAtivo = Boolean(filtroDataInicio || filtroDataFim);
+
+  // Debounce de 350ms para campos de busca textual (evita chamadas por tecla)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTermoBuscado((prev) => {
+        const proximo = filtroTermo.trim();
+        if (prev !== proximo) setPagina(0);
+        return proximo;
+      });
+      setBairroBuscado((prev) => {
+        const proximo = filtroBairro.trim();
+        if (prev !== proximo) setPagina(0);
+        return proximo;
+      });
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [filtroTermo, filtroBairro]);
+
+  // Sincronização isolada das estatísticas (recarrega apenas no mount, mudança de período ou mutações)
+  useEffect(() => {
+    if (!usuario || intervaloDataInvalido) return;
+    const controller = new AbortController();
+
+    obterEstatisticasPrefeitura(
+      {
+        dataInicio: filtroDataInicio || undefined,
+        dataFim: filtroDataFim || undefined,
+        tipoData: filtroTipoData || undefined,
+      },
+      { signal: controller.signal },
+    )
       .then((stats) => {
-        if (ativo) setEstatisticas(stats);
+        if (!controller.signal.aborted) {
+          setEstatisticas(stats);
+        }
       })
       .catch(() => undefined);
+
+    return () => {
+      controller.abort();
+    };
+  }, [usuario, gatilhoBusca, intervaloDataInvalido, filtroDataInicio, filtroDataFim, filtroTipoData]);
+
+  // Efeito de sincronização da listagem paginada com cancelamento de requisições antigas (RF03)
+  useEffect(() => {
+    if (!usuario || intervaloDataInvalido) return;
+    const controller = new AbortController();
 
     listarSolicitacoesPrefeitura(
       {
         status: filtroStatus || undefined,
         tipoResiduo: filtroTipoResiduo || undefined,
-        bairro: filtroBairro || undefined,
-        termo: filtroTermo || undefined,
+        bairro: bairroBuscado || undefined,
+        termo: termoBuscado || undefined,
         dataInicio: filtroDataInicio || undefined,
         dataFim: filtroDataFim || undefined,
+        tipoData: filtroTipoData || undefined,
       },
       pagina,
-      10,
-      'dataSolicitacao,desc',
+      tamanhoPagina,
+      ordenacao,
+      { signal: controller.signal },
     )
       .then((resposta) => {
-        if (!ativo) return;
+        if (controller.signal.aborted) return;
         const itens = resposta.content ?? [];
         setSolicitacoes(itens);
         setTotalPaginas(resposta.page?.totalPages ?? resposta.totalPages ?? 1);
         setTotalElementos(resposta.page?.totalElements ?? resposta.totalElements ?? itens.length);
-        setCarregando(false);
+        setErro(null);
+        setChaveConcluida(chaveBusca);
       })
       .catch((err) => {
-        if (!ativo) return;
+        if (err?.name === 'AbortError' || controller.signal.aborted) return;
         setErro(err instanceof ApiError ? err.message : 'Falha ao carregar as solicitações da prefeitura.');
-        setCarregando(false);
+        setChaveConcluida(chaveBusca);
       });
 
     return () => {
-      ativo = false;
+      controller.abort();
     };
   }, [
     usuario,
-    gatilhoBusca,
+    chaveBusca,
+    intervaloDataInvalido,
     pagina,
+    tamanhoPagina,
+    ordenacao,
     filtroStatus,
     filtroTipoResiduo,
-    filtroBairro,
-    filtroTermo,
+    bairroBuscado,
+    termoBuscado,
+    filtroTipoData,
     filtroDataInicio,
     filtroDataFim,
   ]);
 
-  // Aplica filtros textuais
+  // Aplica filtros textuais imediatamente ao enviar o formulário
   function aplicarFiltros(e) {
     e?.preventDefault();
+    setTermoBuscado(filtroTermo.trim());
+    setBairroBuscado(filtroBairro.trim());
     setPagina(0);
-    setCarregando(true);
     setGatilhoBusca((v) => v + 1);
+  }
+
+  function selecionarPresetPeriodo(presetId) {
+    const { inicio, fim } = calcularIntervaloPreset(presetId);
+    setFiltroDataInicio(inicio);
+    setFiltroDataFim(fim);
+    setPagina(0);
+  }
+
+  function alterarStatus(novo) {
+    setFiltroStatus(novo);
+    setPagina(0);
   }
 
   // Limpa todos os filtros
@@ -145,20 +287,21 @@ export default function PainelPrefeitura() {
     setFiltroTipoResiduo('');
     setFiltroBairro('');
     setFiltroTermo('');
+    setTermoBuscado('');
+    setBairroBuscado('');
+    setFiltroTipoData('DATA_SOLICITACAO');
     setFiltroDataInicio('');
     setFiltroDataFim('');
+    setOrdenacao('dataSolicitacao,desc');
     setPagina(0);
-    setCarregando(true);
     setGatilhoBusca((v) => v + 1);
   }
 
   function mudarPagina(novaPagina) {
     setPagina(novaPagina);
-    setCarregando(true);
   }
 
   function dispararRecarga() {
-    setCarregando(true);
     setGatilhoBusca((v) => v + 1);
   }
 
@@ -372,11 +515,21 @@ export default function PainelPrefeitura() {
       <Erro mensagem={erro} />
 
       {/* Estatísticas e Indicadores (RF03) */}
+      {temFiltroDataAtivo && !intervaloDataInvalido && (
+        <p className="legenda" style={{ marginBottom: -8 }}>
+          Indicadores filtrados por{' '}
+          <strong>
+            {TIPO_DATA_OPCOES.find((op) => op.valor === filtroTipoData)?.rotulo.toLowerCase()}
+          </strong>
+          {filtroDataInicio ? ` a partir de ${formatarDataCurta(filtroDataInicio)}` : ''}
+          {filtroDataFim ? ` até ${formatarDataCurta(filtroDataFim)}` : ''}.
+        </p>
+      )}
       <section className="painel-kpis" aria-label="Indicadores gerais do backlog">
         <button
           type="button"
           className={`kpi-card ${filtroStatus === '' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus('')}
+          onClick={() => alterarStatus('')}
         >
           <span className="kpi-card__valor">{estatisticas?.totalSolicitacoes ?? totalElementos}</span>
           <span className="kpi-card__rotulo">Todas</span>
@@ -384,7 +537,7 @@ export default function PainelPrefeitura() {
         <button
           type="button"
           className={`kpi-card ${filtroStatus === 'PENDENTE' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus(filtroStatus === 'PENDENTE' ? '' : 'PENDENTE')}
+          onClick={() => alterarStatus(filtroStatus === 'PENDENTE' ? '' : 'PENDENTE')}
         >
           <span className="kpi-card__valor kpi-card__valor--pendente">{estatisticas?.totalPendentes ?? 0}</span>
           <span className="kpi-card__rotulo">Pendentes</span>
@@ -392,7 +545,7 @@ export default function PainelPrefeitura() {
         <button
           type="button"
           className={`kpi-card ${filtroStatus === 'EM_ANALISE' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus(filtroStatus === 'EM_ANALISE' ? '' : 'EM_ANALISE')}
+          onClick={() => alterarStatus(filtroStatus === 'EM_ANALISE' ? '' : 'EM_ANALISE')}
         >
           <span className="kpi-card__valor kpi-card__valor--analise">{estatisticas?.totalEmAnalise ?? 0}</span>
           <span className="kpi-card__rotulo">Em Análise</span>
@@ -400,7 +553,7 @@ export default function PainelPrefeitura() {
         <button
           type="button"
           className={`kpi-card ${filtroStatus === 'ACEITA' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus(filtroStatus === 'ACEITA' ? '' : 'ACEITA')}
+          onClick={() => alterarStatus(filtroStatus === 'ACEITA' ? '' : 'ACEITA')}
         >
           <span className="kpi-card__valor kpi-card__valor--aceita">{estatisticas?.totalAceitas ?? 0}</span>
           <span className="kpi-card__rotulo">Aceitas</span>
@@ -408,7 +561,7 @@ export default function PainelPrefeitura() {
         <button
           type="button"
           className={`kpi-card ${filtroStatus === 'AGENDADA' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus(filtroStatus === 'AGENDADA' ? '' : 'AGENDADA')}
+          onClick={() => alterarStatus(filtroStatus === 'AGENDADA' ? '' : 'AGENDADA')}
         >
           <span className="kpi-card__valor kpi-card__valor--agendada">{estatisticas?.totalAgendadas ?? 0}</span>
           <span className="kpi-card__rotulo">Agendadas</span>
@@ -416,7 +569,7 @@ export default function PainelPrefeitura() {
         <button
           type="button"
           className={`kpi-card ${filtroStatus === 'EM_ANDAMENTO' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus(filtroStatus === 'EM_ANDAMENTO' ? '' : 'EM_ANDAMENTO')}
+          onClick={() => alterarStatus(filtroStatus === 'EM_ANDAMENTO' ? '' : 'EM_ANDAMENTO')}
         >
           <span className="kpi-card__valor kpi-card__valor--andamento">{estatisticas?.totalEmAndamento ?? 0}</span>
           <span className="kpi-card__rotulo">Em Andamento</span>
@@ -424,7 +577,7 @@ export default function PainelPrefeitura() {
         <button
           type="button"
           className={`kpi-card ${filtroStatus === 'CONCLUIDA' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus(filtroStatus === 'CONCLUIDA' ? '' : 'CONCLUIDA')}
+          onClick={() => alterarStatus(filtroStatus === 'CONCLUIDA' ? '' : 'CONCLUIDA')}
         >
           <span className="kpi-card__valor kpi-card__valor--concluida">{estatisticas?.totalConcluidas ?? 0}</span>
           <span className="kpi-card__rotulo">Concluídas</span>
@@ -432,7 +585,7 @@ export default function PainelPrefeitura() {
         <button
           type="button"
           className={`kpi-card ${filtroStatus === 'CANCELADA' ? 'kpi-card--ativo' : ''}`}
-          onClick={() => setFiltroStatus(filtroStatus === 'CANCELADA' ? '' : 'CANCELADA')}
+          onClick={() => alterarStatus(filtroStatus === 'CANCELADA' ? '' : 'CANCELADA')}
         >
           <span className="kpi-card__valor kpi-card__valor--cancelada">
             {(estatisticas?.totalCanceladas ?? 0) + (estatisticas?.totalRejeitadas ?? 0)}
@@ -444,20 +597,53 @@ export default function PainelPrefeitura() {
       {/* Barra de Filtros (RF03) */}
       <section className="resumo painel-filtros" aria-label="Filtros de pesquisa">
         <form onSubmit={aplicarFiltros} className="bloco bloco--12">
+          {/* Atalhos rápidos de período */}
+          <div className="painel-filtros__atalhos-bloco">
+            <span className="rotulo-campo">Período rápido:</span>
+            <div className="painel-filtros__atalhos" role="group" aria-label="Atalhos de período">
+              {ATALHOS_PERIODO.map((atalho) => (
+                <button
+                  key={atalho.id}
+                  type="button"
+                  className={`painel-atalho-btn ${atalhoPeriodoAtivo === atalho.id ? 'painel-atalho-btn--ativo' : ''}`}
+                  onClick={() => selecionarPresetPeriodo(atalho.id)}
+                >
+                  {atalho.rotulo}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="painel-filtros__grade">
             {/* Campo de Busca Geral */}
             <div className="bloco bloco--4">
               <label htmlFor="filtro-termo" className="rotulo-campo">
                 Buscar por termo
               </label>
-              <input
-                id="filtro-termo"
-                type="text"
-                className="entrada"
-                placeholder="Protocolo, cidadão, rua..."
-                value={filtroTermo}
-                onChange={(e) => setFiltroTermo(e.target.value)}
-              />
+              <div className="painel-campo-limpavel">
+                <input
+                  id="filtro-termo"
+                  type="text"
+                  className="entrada"
+                  placeholder="Protocolo, cidadão, rua, equipe..."
+                  value={filtroTermo}
+                  onChange={(e) => setFiltroTermo(e.target.value)}
+                />
+                {filtroTermo && (
+                  <button
+                    type="button"
+                    className="painel-campo-limpavel__btn"
+                    aria-label="Limpar busca por termo"
+                    onClick={() => {
+                      setFiltroTermo('');
+                      setTermoBuscado('');
+                      setPagina(0);
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Filtro por Status */}
@@ -469,7 +655,7 @@ export default function PainelPrefeitura() {
                 id="filtro-status"
                 className="entrada"
                 value={filtroStatus}
-                onChange={(e) => setFiltroStatus(e.target.value)}
+                onChange={(e) => alterarStatus(e.target.value)}
               >
                 <option value="">Todos os status</option>
                 {Object.entries(STATUS_CONFIG).map(([key, config]) => (
@@ -489,7 +675,10 @@ export default function PainelPrefeitura() {
                 id="filtro-residuo"
                 className="entrada"
                 value={filtroTipoResiduo}
-                onChange={(e) => setFiltroTipoResiduo(e.target.value)}
+                onChange={(e) => {
+                  setFiltroTipoResiduo(e.target.value);
+                  setPagina(0);
+                }}
               >
                 <option value="">Todos os resíduos</option>
                 {RESIDUOS.map((res) => (
@@ -500,49 +689,177 @@ export default function PainelPrefeitura() {
               </select>
             </div>
 
-            {/* Filtro por Bairro */}
+            {/* Filtro por Bairro com autocomplete */}
             <div className="bloco bloco--4">
               <label htmlFor="filtro-bairro" className="rotulo-campo">
                 Bairro de Irecê
               </label>
-              <input
-                id="filtro-bairro"
-                type="text"
+              <div className="painel-campo-limpavel">
+                <input
+                  id="filtro-bairro"
+                  type="text"
+                  list="bairros-irece"
+                  className="entrada"
+                  placeholder="Ex.: Centro, São José..."
+                  value={filtroBairro}
+                  onChange={(e) => setFiltroBairro(e.target.value)}
+                />
+                {filtroBairro && (
+                  <button
+                    type="button"
+                    className="painel-campo-limpavel__btn"
+                    aria-label="Limpar filtro de bairro"
+                    onClick={() => {
+                      setFiltroBairro('');
+                      setBairroBuscado('');
+                      setPagina(0);
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <datalist id="bairros-irece">
+                {bairrosSugeridos.map((bairro) => (
+                  <option key={bairro} value={bairro} />
+                ))}
+              </datalist>
+            </div>
+
+            {/* Campo de Data (Solicitação / Agendamento / Conclusão) */}
+            <div className="bloco bloco--4">
+              <label htmlFor="filtro-tipo-data" className="rotulo-campo">
+                Filtrar data por
+              </label>
+              <select
+                id="filtro-tipo-data"
                 className="entrada"
-                placeholder="Ex.: Centro, São José..."
-                value={filtroBairro}
-                onChange={(e) => setFiltroBairro(e.target.value)}
-              />
+                value={filtroTipoData}
+                onChange={(e) => {
+                  const novoTipo = e.target.value;
+                  setFiltroTipoData(novoTipo);
+                  setPagina(0);
+                  if (novoTipo === 'DATA_AGENDADA' && ordenacao.startsWith('dataSolicitacao')) {
+                    setOrdenacao('dataAgendada,asc');
+                  } else if (novoTipo === 'DATA_SOLICITACAO' && ordenacao.startsWith('dataAgendada')) {
+                    setOrdenacao('dataSolicitacao,desc');
+                  }
+                }}
+              >
+                {TIPO_DATA_OPCOES.map((op) => (
+                  <option key={op.valor} value={op.valor}>
+                    {op.rotulo}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Data Início */}
             <div className="bloco bloco--4">
               <label htmlFor="filtro-data-inicio" className="rotulo-campo">
-                A partir de
+                Data inicial
               </label>
               <input
                 id="filtro-data-inicio"
                 type="date"
                 className="entrada"
+                max={filtroDataFim || undefined}
                 value={filtroDataInicio}
-                onChange={(e) => setFiltroDataInicio(e.target.value)}
+                onChange={(e) => {
+                  setFiltroDataInicio(e.target.value);
+                  setPagina(0);
+                }}
               />
             </div>
 
             {/* Data Fim */}
             <div className="bloco bloco--4">
               <label htmlFor="filtro-data-fim" className="rotulo-campo">
-                Até
+                Data final
               </label>
               <input
                 id="filtro-data-fim"
                 type="date"
                 className="entrada"
+                min={filtroDataInicio || undefined}
                 value={filtroDataFim}
-                onChange={(e) => setFiltroDataFim(e.target.value)}
+                onChange={(e) => {
+                  setFiltroDataFim(e.target.value);
+                  setPagina(0);
+                }}
               />
             </div>
           </div>
+
+          {intervaloDataInvalido && (
+            <p className="mensagem mensagem--erro" role="alert">
+              A data inicial não pode ser posterior à data final. Ajuste o intervalo para buscar.
+            </p>
+          )}
+
+          {/* Chips de filtros ativos */}
+          {(filtroStatus || filtroTipoResiduo || bairroBuscado || termoBuscado || temFiltroDataAtivo) && (
+            <div className="painel-filtros__chips" aria-label="Filtros ativos">
+              {termoBuscado && (
+                <button
+                  type="button"
+                  className="painel-chip"
+                  onClick={() => {
+                    setFiltroTermo('');
+                    setTermoBuscado('');
+                    setPagina(0);
+                  }}
+                >
+                  Termo: &quot;{termoBuscado}&quot; ✕
+                </button>
+              )}
+              {filtroStatus && (
+                <button
+                  type="button"
+                  className="painel-chip"
+                  onClick={() => alterarStatus('')}
+                >
+                  Status: {STATUS_CONFIG[filtroStatus]?.rotulo ?? filtroStatus} ✕
+                </button>
+              )}
+              {filtroTipoResiduo && (
+                <button
+                  type="button"
+                  className="painel-chip"
+                  onClick={() => {
+                    setFiltroTipoResiduo('');
+                    setPagina(0);
+                  }}
+                >
+                  Material: {infoResiduo(filtroTipoResiduo)?.nome ?? filtroTipoResiduo} ✕
+                </button>
+              )}
+              {bairroBuscado && (
+                <button
+                  type="button"
+                  className="painel-chip"
+                  onClick={() => {
+                    setFiltroBairro('');
+                    setBairroBuscado('');
+                    setPagina(0);
+                  }}
+                >
+                  Bairro: {bairroBuscado} ✕
+                </button>
+              )}
+              {temFiltroDataAtivo && (
+                <button
+                  type="button"
+                  className="painel-chip"
+                  onClick={() => selecionarPresetPeriodo('TODOS')}
+                >
+                  {TIPO_DATA_OPCOES.find((op) => op.valor === filtroTipoData)?.rotulo}:{' '}
+                  {filtroDataInicio ? formatarDataCurta(filtroDataInicio) : 'Início'} –{' '}
+                  {filtroDataFim ? formatarDataCurta(filtroDataFim) : 'Hoje'} ✕
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="painel-filtros__acoes">
             <button type="submit" className="botao botao--primario painel-filtros__botao-buscar">
@@ -563,9 +880,45 @@ export default function PainelPrefeitura() {
               ? 'Buscando solicitações…'
               : `Total encontrado: ${totalElementos} solicitação(ões) · Página ${pagina + 1} de ${Math.max(totalPaginas, 1)}`}
           </p>
+          <div className="painel-lista-controles">
+            <label htmlFor="ordenacao-lista" className="legenda">
+              Ordenar:
+            </label>
+            <select
+              id="ordenacao-lista"
+              className="entrada painel-lista-controles__select"
+              value={ordenacao}
+              onChange={(e) => {
+                setOrdenacao(e.target.value);
+                setPagina(0);
+              }}
+            >
+              {ORDENACAO_OPCOES.map((op) => (
+                <option key={op.valor} value={op.valor}>
+                  {op.rotulo}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="tamanho-pagina" className="legenda">
+              Exibir:
+            </label>
+            <select
+              id="tamanho-pagina"
+              className="entrada painel-lista-controles__select"
+              value={tamanhoPagina}
+              onChange={(e) => {
+                setTamanhoPagina(Number(e.target.value));
+                setPagina(0);
+              }}
+            >
+              <option value={10}>10 por página</option>
+              <option value={20}>20 por página</option>
+              <option value={50}>50 por página</option>
+            </select>
+          </div>
         </div>
 
-        {carregando && (
+        {carregando && solicitacoes.length === 0 && (
           <div className="resumo" style={{ textAlign: 'center', padding: 32 }}>
             <p className="subtitulo">Carregando solicitações do sistema…</p>
           </div>
@@ -577,13 +930,13 @@ export default function PainelPrefeitura() {
               Nenhuma solicitação encontrada
             </p>
             <p className="subtitulo">
-              Tente alterar os termos da busca ou clique em &quot;Limpar filtros&quot; para exibir todas.
+              Tente alterar os termos ou datas da busca, ou clique em &quot;Limpar filtros&quot; para exibir todas.
             </p>
           </div>
         )}
 
-        {!carregando && solicitacoes.length > 0 && (
-          <div className="painel-cards-grid">
+        {solicitacoes.length > 0 && (
+          <div className={`painel-cards-grid ${carregando ? 'painel-cards-grid--carregando' : ''}`}>
             {solicitacoes.map((item) => {
               const statusCfg = STATUS_CONFIG[item.status] ?? { rotulo: item.statusDescricao ?? item.status, classe: 'status--pendente' };
               const tipos = item.tiposResiduos ?? [];
@@ -636,7 +989,7 @@ export default function PainelPrefeitura() {
                       </div>
                     </div>
 
-                    {item.status === 'AGENDADA' && item.dataAgendada && (
+                    {item.dataAgendada && (
                       <div className="painel-card-item__detalhe painel-card-item__detalhe--destaque">
                         <span className="rotulo-campo">Coleta agendada:</span>
                         <p className="resumo__info" style={{ color: 'var(--primary)', fontWeight: 600 }}>
@@ -644,6 +997,12 @@ export default function PainelPrefeitura() {
                           {item.responsavelEquipe ? ` (${item.responsavelEquipe})` : ''}
                         </p>
                       </div>
+                    )}
+
+                    {item.dataConclusao && (
+                      <p className="resumo__data">
+                        Concluída em {formatarData(item.dataConclusao)}
+                      </p>
                     )}
 
                     <p className="resumo__data" style={{ marginTop: 4 }}>

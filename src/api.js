@@ -33,7 +33,8 @@ async function requisicao(caminho, init) {
   let resposta;
   try {
     resposta = await fetch(`${API_URL}${caminho}`, init);
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
     throw new ApiError('Sem conexão com o servidor. Verifique sua internet.');
   }
   if (!resposta.ok) throw new ApiError(await lerErro(resposta));
@@ -108,12 +109,19 @@ export function cadastrarMorador({ nome, email, senha, telefone }) {
 
 /**
 - RF03: Lista todas as solicitações no painel exclusivo da prefeitura com filtros e paginação.
-- @param {object} filtro { status, tipoResiduo, bairro, dataInicio, dataFim, termo }
+- @param {object} filtro { status, tipoResiduo, bairro, dataInicio, dataFim, tipoData, termo }
 - @param {number} [pagina=0]
 - @param {number} [tamanho=10]
 - @param {string} [ordenacao='dataSolicitacao,desc']
+- @param {{ signal?: AbortSignal }} [opcoes]
  */
-export function listarSolicitacoesPrefeitura(filtro = {}, pagina = 0, tamanho = 10, ordenacao = 'dataSolicitacao,desc') {
+export function listarSolicitacoesPrefeitura(
+  filtro = {},
+  pagina = 0,
+  tamanho = 10,
+  ordenacao = 'dataSolicitacao,desc',
+  opcoes = {},
+) {
   const params = new URLSearchParams();
   if (filtro.status) params.append('status', filtro.status);
   if (filtro.tipoResiduo) params.append('tipoResiduo', filtro.tipoResiduo);
@@ -121,12 +129,15 @@ export function listarSolicitacoesPrefeitura(filtro = {}, pagina = 0, tamanho = 
   if (filtro.termo?.trim()) params.append('termo', filtro.termo.trim());
   if (filtro.dataInicio) params.append('dataInicio', filtro.dataInicio);
   if (filtro.dataFim) params.append('dataFim', filtro.dataFim);
+  if ((filtro.dataInicio || filtro.dataFim) && filtro.tipoData) {
+    params.append('tipoData', filtro.tipoData);
+  }
   if (pagina != null) params.append('page', pagina);
   if (tamanho != null) params.append('size', tamanho);
   if (ordenacao) params.append('sort', ordenacao);
 
   const query = params.toString() ? `?${params.toString()}` : '';
-  return requisicao(`/api/v1/painel-prefeitura/solicitacoes${query}`);
+  return requisicao(`/api/v1/painel-prefeitura/solicitacoes${query}`, { signal: opcoes.signal });
 }
 
 /**
@@ -139,9 +150,18 @@ export function obterDetalhesSolicitacaoPrefeitura(id) {
 
 /**
 - RF03: Obtém as estatísticas consolidadas de solicitações para os KPIs do painel da Prefeitura.
+- @param {object} [filtro] { dataInicio, dataFim, tipoData }
+- @param {{ signal?: AbortSignal }} [opcoes]
  */
-export function obterEstatisticasPrefeitura() {
-  return requisicao('/api/v1/painel-prefeitura/estatisticas');
+export function obterEstatisticasPrefeitura(filtro = {}, opcoes = {}) {
+  const params = new URLSearchParams();
+  if (filtro.dataInicio) params.append('dataInicio', filtro.dataInicio);
+  if (filtro.dataFim) params.append('dataFim', filtro.dataFim);
+  if ((filtro.dataInicio || filtro.dataFim) && filtro.tipoData) {
+    params.append('tipoData', filtro.tipoData);
+  }
+  const query = params.toString() ? `?${params.toString()}` : '';
+  return requisicao(`/api/v1/painel-prefeitura/estatisticas${query}`, { signal: opcoes.signal });
 }
 
 /**

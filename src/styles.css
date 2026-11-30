@@ -629,6 +629,87 @@ button { cursor: pointer; }
   padding: 16px 20px;
 }
 
+.painel-filtros__atalhos-bloco {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.painel-filtros__atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.painel-atalho-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.painel-atalho-btn:hover {
+  border-color: var(--primary);
+}
+
+.painel-atalho-btn--ativo {
+  background: var(--tint);
+  border-color: var(--primary);
+  color: var(--dark);
+  font-weight: 600;
+}
+
+.painel-campo-limpavel {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.painel-campo-limpavel .entrada {
+  padding-right: 32px;
+}
+
+.painel-campo-limpavel__btn {
+  position: absolute;
+  right: 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.painel-campo-limpavel__btn:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.painel-filtros__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.painel-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--tint);
+  color: var(--dark);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.painel-chip:hover {
+  border-color: var(--primary);
+}
+
 .painel-filtros__grade {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -653,12 +734,33 @@ button { cursor: pointer; }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.painel-lista-controles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.painel-lista-controles__select {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 12px;
 }
 
 .painel-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 14px;
+  transition: opacity 0.15s;
+}
+
+.painel-cards-grid--carregando {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 .painel-card-item {
