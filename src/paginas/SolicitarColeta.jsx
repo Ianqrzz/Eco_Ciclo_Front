@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ApiError, criarSolicitacao } from '../api';
 import camera from '../assets/icons/camera.svg';
 import localizar from '../assets/icons/localizar.svg';
-import { Erro, Icone, Marca, SemSessao } from '../componentes';
+import { Erro, Icone, Marca, NotificacaoBell, SemSessao } from '../componentes';
 import { cepEmIrece, descobrirEndereco, formatarCep, obterPosicao } from '../localizacao';
 import { LIMITE_ENTULHO_M3, RESIDUOS, infoResiduo } from '../residuos';
 import { lerUsuario, sair } from '../sessao';
+
 
 const TAMANHO_MAXIMO_FOTO = 5 * 1024 * 1024;
 
@@ -140,9 +141,12 @@ export default function SolicitarColeta() {
     <main className="tela tela--solicitar">
       <header className="topo">
         <Marca />
+        <div className="topo__usuario-bloco">
+        <NotificacaoBell usuarioId={usuario.id} />
         <button type="button" className="topo__sair" onClick={sair}>
-          Sair
+        Sair
         </button>
+        </div>
       </header>
 
       <form className="bloco bloco--16" onSubmit={enviar} noValidate>

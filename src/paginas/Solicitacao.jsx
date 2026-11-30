@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, buscarSolicitacao, cancelarSolicitacao } from '../api';
 import sucesso from '../assets/icons/sucesso.svg';
-import { Erro, Icone, Marca, SemSessao } from '../componentes';
+import { Erro, Icone, Marca, NotificacaoBell, SemSessao } from '../componentes';
 import { infoResiduo } from '../residuos';
 import { lerUsuario, sair } from '../sessao';
+
 
 /** Textos da tela para cada status do backend (enum StatusSolicitacao). */
 const TEXTOS = {
@@ -79,9 +80,12 @@ export default function Solicitacao() {
     <main className="tela tela--solicitar">
       <header className="topo">
         <Marca />
+        <div className="topo__usuario-bloco">
+        <NotificacaoBell usuarioId={usuario.id} />
         <button type="button" className="topo__sair" onClick={sair}>
-          Sair
+        Sair
         </button>
+        </div>
       </header>
 
       {!dados && !erro && (

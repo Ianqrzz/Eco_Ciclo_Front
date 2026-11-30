@@ -1,9 +1,9 @@
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
 /*
- * Valores aceitos pelo backend (módulo "solicitacao"):
- * - tipoResiduo: MOVEIS, ELETRODOMESTICOS, ELETRONICOS, RECICLAVEIS, ENTULHO_REFORMA, PNEUS, ROUPAS
- * - status: PENDENTE, EM_ANALISE, ACEITA, AGENDADA, EM_ANDAMENTO, CONCLUIDA, CANCELADA, REJEITADA
+- Valores aceitos pelo backend (módulo "solicitacao"):
+- - tipoResiduo: MOVEIS, ELETRODOMESTICOS, ELETRONICOS, RECICLAVEIS, ENTULHO_REFORMA, PNEUS, ROUPAS
+- - status: PENDENTE, EM_ANALISE, ACEITA, AGENDADA, EM_ANDAMENTO, CONCLUIDA, CANCELADA, REJEITADA
  */
 
 export class ApiError extends Error {}
@@ -50,8 +50,8 @@ async function requisicao(caminho, init) {
 }
 
 /**
- * Cria a solicitação com a foto (POST multipart: parte "solicitacao" em JSON + parte "foto").
- * @param {{ moradorId: number, enderecoColeta: object, item: object, foto: File }} dados
+- Cria a solicitação com a foto (POST multipart: parte "solicitacao" em JSON + parte "foto").
+- @param {{ moradorId: number, enderecoColeta: object, item: object, foto: File }} dados
  */
 export function criarSolicitacao({ moradorId, enderecoColeta, item, foto }) {
   const dados = { moradorId, enderecoColeta, itens: [item] };
@@ -70,9 +70,9 @@ export function cancelarSolicitacao(id, moradorId) {
 }
 
 /**
- * Autentica o usuário (POST /usuario/login).
- * @param {{ email: string, senha: string }} credenciais
- * @returns {Promise<{ id: number, nome: string, email: string, perfil: 'MORADOR' | 'PREFEITURA' | 'EQUIPE_MUNICIPAL' }>}
+- Autentica o usuário (POST /usuario/login).
+- @param {{ email: string, senha: string }} credenciais
+- @returns {Promise<{ id: number, nome: string, email: string, perfil: 'MORADOR' | 'PREFEITURA' | 'EQUIPE_MUNICIPAL' }>}
  */
 export function loginUsuario({ email, senha }) {
   return requisicao('/usuario/login', {
@@ -83,10 +83,10 @@ export function loginUsuario({ email, senha }) {
 }
 
 /**
- * Cadastra um novo cidadão (POST /morador/save).
- * Regras do backend: nome com 3+ caracteres; senha de 8 a 20 caracteres com maiúscula,
- * minúscula e caractere especial; telefone só com dígitos (10 ou 11).
- * @param {{ nome: string, email: string, senha: string, telefone: string }} dados
+- Cadastra um novo cidadão (POST /morador/save).
+- Regras do backend: nome com 3+ caracteres; senha de 8 a 20 caracteres com maiúscula,
+- minúscula e caractere especial; telefone só com dígitos (10 ou 11).
+- @param {{ nome: string, email: string, senha: string, telefone: string }} dados
  */
 export function cadastrarMorador({ nome, email, senha, telefone }) {
   return requisicao('/morador/save', {
@@ -103,15 +103,15 @@ export function cadastrarMorador({ nome, email, senha, telefone }) {
 }
 
 /* ==========================================================================
- * MÓDULO EXCLUSIVO DA PREFEITURA / EQUIPE MUNICIPAL (RF03 e RF04)
- * ========================================================================== */
+- MÓDULO EXCLUSIVO DA PREFEITURA / EQUIPE MUNICIPAL (RF03 e RF04)
+- ========================================================================== */
 
 /**
- * RF03: Lista todas as solicitações no painel exclusivo da prefeitura com filtros e paginação.
- * @param {object} filtro { status, tipoResiduo, bairro, dataInicio, dataFim, termo }
- * @param {number} [pagina=0]
- * @param {number} [tamanho=10]
- * @param {string} [ordenacao='dataSolicitacao,desc']
+- RF03: Lista todas as solicitações no painel exclusivo da prefeitura com filtros e paginação.
+- @param {object} filtro { status, tipoResiduo, bairro, dataInicio, dataFim, termo }
+- @param {number} [pagina=0]
+- @param {number} [tamanho=10]
+- @param {string} [ordenacao='dataSolicitacao,desc']
  */
 export function listarSolicitacoesPrefeitura(filtro = {}, pagina = 0, tamanho = 10, ordenacao = 'dataSolicitacao,desc') {
   const params = new URLSearchParams();
@@ -130,24 +130,24 @@ export function listarSolicitacoesPrefeitura(filtro = {}, pagina = 0, tamanho = 
 }
 
 /**
- * RF03: Obtém detalhes completos de uma solicitação no painel da Prefeitura.
- * @param {number|string} id
+- RF03: Obtém detalhes completos de uma solicitação no painel da Prefeitura.
+- @param {number|string} id
  */
 export function obterDetalhesSolicitacaoPrefeitura(id) {
   return requisicao(`/api/v1/painel-prefeitura/solicitacoes/${id}`);
 }
 
 /**
- * RF03: Obtém as estatísticas consolidadas de solicitações para os KPIs do painel da Prefeitura.
+- RF03: Obtém as estatísticas consolidadas de solicitações para os KPIs do painel da Prefeitura.
  */
 export function obterEstatisticasPrefeitura() {
   return requisicao('/api/v1/painel-prefeitura/estatisticas');
 }
 
 /**
- * RF04: Permite à Equipe Municipal aceitar uma solicitação de coleta.
- * @param {number|string} id
- * @param {string} [observacoesEquipe]
+- RF04: Permite à Equipe Municipal aceitar uma solicitação de coleta.
+- @param {number|string} id
+- @param {string} [observacoesEquipe]
  */
 export function aceitarSolicitacaoPrefeitura(id, observacoesEquipe = '') {
   return requisicao(`/api/v1/painel-prefeitura/solicitacoes/${id}/aceitar`, {
@@ -158,9 +158,9 @@ export function aceitarSolicitacaoPrefeitura(id, observacoesEquipe = '') {
 }
 
 /**
- * RF04: Permite à Equipe Municipal rejeitar uma solicitação de coleta com motivo obrigatório.
- * @param {number|string} id
- * @param {string} motivoRejeicao
+- RF04: Permite à Equipe Municipal rejeitar uma solicitação de coleta com motivo obrigatório.
+- @param {number|string} id
+- @param {string} motivoRejeicao
  */
 export function rejeitarSolicitacaoPrefeitura(id, motivoRejeicao) {
   return requisicao(`/api/v1/painel-prefeitura/solicitacoes/${id}/rejeitar`, {
@@ -171,9 +171,9 @@ export function rejeitarSolicitacaoPrefeitura(id, motivoRejeicao) {
 }
 
 /**
- * RF04: Permite à Equipe Municipal mudar o status de uma coleta.
- * @param {number|string} id
- * @param {{ novoStatus: string, observacoesEquipe?: string, motivoCancelamento?: string }} dados
+- RF04: Permite à Equipe Municipal mudar o status de uma coleta.
+- @param {number|string} id
+- @param {{ novoStatus: string, observacoesEquipe?: string, motivoCancelamento?: string }} dados
  */
 export function atualizarStatusPrefeitura(id, { novoStatus, observacoesEquipe = '', motivoCancelamento = '' }) {
   const corpo = { novoStatus };
@@ -188,9 +188,9 @@ export function atualizarStatusPrefeitura(id, { novoStatus, observacoesEquipe = 
 }
 
 /**
- * RF04: Permite à Equipe Municipal agendar data e responsável para a coleta.
- * @param {number|string} id
- * @param {{ dataAgendada: string, responsavelEquipe: string, observacoesEquipe?: string }} dados
+- RF04: Permite à Equipe Municipal agendar data e responsável para a coleta.
+- @param {number|string} id
+- @param {{ dataAgendada: string, responsavelEquipe: string, observacoesEquipe?: string }} dados
  */
 export function agendarSolicitacaoPrefeitura(id, { dataAgendada, responsavelEquipe, observacoesEquipe = '' }) {
   return requisicao(`/api/v1/painel-prefeitura/solicitacoes/${id}/agendar`, {
@@ -205,8 +205,8 @@ export function agendarSolicitacaoPrefeitura(id, { dataAgendada, responsavelEqui
 }
 
 /**
- * RF04: Permite à Equipe Municipal agendar em lote múltiplas coletas.
- * @param {{ solicitacoesIds: number[], dataAgendada: string, responsavelEquipe: string, observacoesEquipe?: string }} dados
+- RF04: Permite à Equipe Municipal agendar em lote múltiplas coletas.
+- @param {{ solicitacoesIds: number[], dataAgendada: string, responsavelEquipe: string, observacoesEquipe?: string }} dados
  */
 export function agendarEmLotePrefeitura({ solicitacoesIds, dataAgendada, responsavelEquipe, observacoesEquipe = '' }) {
   return requisicao('/api/v1/painel-prefeitura/solicitacoes/agendar-lote', {
@@ -218,5 +218,46 @@ export function agendarEmLotePrefeitura({ solicitacoesIds, dataAgendada, respons
       responsavelEquipe,
       observacoesEquipe: observacoesEquipe || undefined,
     }),
+  });
+}
+
+/* ==========================================================================
+- MÓDULO DE NOTIFICAÇÕES AUTOMÁTICAS DO CIDADÃO (Agendamento de Coleta)
+- ========================================================================== */
+
+/**
+- Lista todas as notificações do usuário ordenadas da mais recente para a mais antiga.
+- @param {number|string} usuarioId
+ */
+export function listarNotificacoesUsuario(usuarioId) {
+  return requisicao(`/api/notificacoes/usuario/${usuarioId}`);
+}
+
+/**
+- Retorna a quantidade de notificações ainda não lidas pelo usuário (para o badge do sino).
+- @param {number|string} usuarioId
+ * @returns {Promise<{ naoLidas: number }>}
+ */
+export function contarNotificacoesNaoLidas(usuarioId) {
+  return requisicao(`/api/notificacoes/usuario/${usuarioId}/nao-lidas/count`);
+}
+
+/**
+- Marca uma notificação específica como lida ao ser clicada pelo cidadão.
+- @param {number|string} notificacaoId
+ */
+export function marcarNotificacaoComoLida(notificacaoId) {
+  return requisicao(`/api/notificacoes/${notificacaoId}/ler`, {
+    method: 'PATCH',
+  });
+}
+
+/**
+- Marca todas as notificações pendentes do usuário como lidas de uma só vez.
+- @param {number|string} usuarioId
+ */
+export function marcarTodasNotificacoesComoLidas(usuarioId) {
+  return requisicao(`/api/notificacoes/usuario/${usuarioId}/ler-todas`, {
+    method: 'PATCH',
   });
 }
