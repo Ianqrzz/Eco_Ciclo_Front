@@ -103,6 +103,47 @@ export function cadastrarMorador({ nome, email, senha, telefone }) {
 }
 
 /* ==========================================================================
+ * RECUPERAÇÃO DE SENHA (código de 6 dígitos enviado por e-mail)
+ * Os três endpoints respondem 204 sem corpo; falhas chegam como ApiError.
+ * ========================================================================== */
+
+/**
+ * Passo 1: pede o envio do código. O backend responde igual exista o e-mail ou não.
+ * @param {string} email
+ */
+export function solicitarRecuperacaoSenha(email) {
+  return requisicao('/usuario/recuperar-senha', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+}
+
+/**
+ * Passo 2: confere o código sem consumi-lo.
+ * @param {{ email: string, codigo: string }} dados
+ */
+export function validarCodigoRecuperacao({ email, codigo }) {
+  return requisicao('/usuario/recuperar-senha/validar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, codigo }),
+  });
+}
+
+/**
+ * Passo 3: troca a senha e consome o código.
+ * @param {{ email: string, codigo: string, novaSenha: string }} dados
+ */
+export function redefinirSenha({ email, codigo, novaSenha }) {
+  return requisicao('/usuario/redefinir-senha', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, codigo, novaSenha }),
+  });
+}
+
+/* ==========================================================================
 - MÓDULO EXCLUSIVO DA PREFEITURA / EQUIPE MUNICIPAL (RF03 e RF04)
 - ========================================================================== */
 

@@ -495,6 +495,39 @@ button { cursor: pointer; }
   font-size: 20px;
 }
 
+/* ---------- Recuperação de senha ---------- */
+
+.link-esqueci {
+  align-self: flex-end;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Link com cara de texto, mas que é um <button> (ex.: "Reenviar código") */
+.link-botao {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.link-botao:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.link-botao:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.entrada--codigo {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  font-variant-numeric: tabular-nums;
+}
+
+.entrada--codigo::placeholder { letter-spacing: 0.4em; }
+
 
 /* ==========================================================================
  * PAINEL EXCLUSIVO DA PREFEITURA / EQUIPE MUNICIPAL (RF03 e RF04)

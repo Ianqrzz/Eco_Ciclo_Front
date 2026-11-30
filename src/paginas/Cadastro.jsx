@@ -1,12 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, cadastrarMorador } from '../api';
-import { Erro, IconeOlho } from '../componentes';
+import { Erro, IconeOlho, IconeVoltar } from '../componentes';
 import { ROTA_LOGIN } from '../sessao';
-
-/** Mesma regra do @ValidPassword do backend: 8 a 20 caracteres, número, minúscula, maiúscula e especial. */
-const REGRA_SENHA = /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!])(?=\S+$).{8,20}$/;
-const REGRA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { MENSAGEM_REGRA_SENHA, REGRA_EMAIL, REGRA_SENHA } from '../validacao';
 
 const EXEMPLO = {
   nome: 'Maria Oliveira',
@@ -24,15 +21,6 @@ function formatarTelefone(valor) {
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
-function IconeVoltar() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="19" y1="12" x2="5" y2="12" />
-      <polyline points="12 19 5 12 12 5" />
-    </svg>
-  );
-}
-
 /** Retorna a primeira mensagem de erro de validação, ou null se estiver tudo certo. */
 function validar({ nome, email, telefone, senha, confirmacao }) {
   if (!nome.trim() || !email.trim() || !telefone || !senha || !confirmacao) {
@@ -44,9 +32,7 @@ function validar({ nome, email, telefone, senha, confirmacao }) {
   const digitos = telefone.replace(/\D/g, '').length;
   if (digitos < 10 || digitos > 11) return 'Informe o telefone com DDD.';
 
-  if (!REGRA_SENHA.test(senha)) {
-    return 'A senha deve ter de 8 a 20 caracteres, com letra maiúscula, minúscula, número e um destes caracteres: @ # $ % ^ & + = !';
-  }
+  if (!REGRA_SENHA.test(senha)) return MENSAGEM_REGRA_SENHA;
   if (senha !== confirmacao) return 'As senhas não conferem.';
   return null;
 }
