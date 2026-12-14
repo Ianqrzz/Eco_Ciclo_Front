@@ -2,32 +2,15 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, buscarSolicitacao, cancelarSolicitacao } from '../api';
 import sucesso from '../assets/icons/sucesso.svg';
-import { Erro, Icone, Marca, NotificacaoBell, SemSessao } from '../componentes';
+import { Erro, Icone, IconeVoltar, Marca, NotificacaoBell, SemSessao } from '../componentes';
 import { infoResiduo } from '../residuos';
-import { lerUsuario, sair } from '../sessao';
+import { ROTA_PAINEL_CIDADAO, lerUsuario, sair } from '../sessao';
+import { STATUS, formatarDataHora } from '../status';
+import { marcarComoVista } from '../vistos';
 
-
-/** Textos da tela para cada status do backend (enum StatusSolicitacao). */
-const TEXTOS = {
-  PENDENTE: { titulo: 'Coleta solicitada!', texto: 'Estamos buscando um coletor próximo de você.', selo: 'Aguardando coletor', tom: 'pendente' },
-  EM_ANALISE: { titulo: 'Coleta solicitada!', texto: 'A prefeitura está analisando sua solicitação.', selo: 'Em análise', tom: 'pendente' },
-  ACEITA: { titulo: 'Coletor confirmado', texto: 'Sua coleta foi aceita. O cancelamento não está mais disponível.', selo: 'Aceita', tom: 'aceita' },
-  AGENDADA: { titulo: 'Coleta agendada', texto: 'Sua coleta tem data marcada. O cancelamento não está mais disponível.', selo: 'Agendada', tom: 'aceita' },
-  EM_ANDAMENTO: { titulo: 'Coleta a caminho', texto: 'A equipe está a caminho para recolher o material.', selo: 'Em andamento', tom: 'aceita' },
-  CONCLUIDA: { titulo: 'Coleta concluída', texto: 'Seu resíduo já ganhou um novo destino. Obrigado!', selo: 'Concluída', tom: 'aceita' },
-  CANCELADA: { titulo: 'Solicitação cancelada', texto: 'Tudo certo. Nenhum coletor havia aceitado sua solicitação.', selo: 'Cancelada', tom: 'cancelada' },
-  REJEITADA: { titulo: 'Solicitação recusada', texto: 'A prefeitura não pôde atender esta solicitação.', selo: 'Recusada', tom: 'cancelada' },
-};
 
 /** RF09: o morador só cancela antes da aceitação (mesma regra do backend). */
 const CANCELAVEIS = ['PENDENTE', 'EM_ANALISE'];
-const ENCERRADAS = ['CANCELADA', 'REJEITADA', 'CONCLUIDA'];
-
-function formatarData(iso) {
-  const d = new Date(iso);
-  const dois = (n) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()} · ${dois(d.getHours())}:${dois(d.getMinutes())}`;
-}
 
 export default function Solicitacao() {
   const { id } = useParams();
@@ -39,8 +22,14 @@ export default function Solicitacao() {
   const [erro, setErro] = useState(null);
   const [cancelando, setCancelando] = useState(false);
 
+  // O painel registra o último status visto; abrir o detalhe tira a etiqueta "Atualizada"
   useEffect(() => {
-    if (!usuario || state?.solicitacao || !id) return;
+    if (usuario && dados) marcarComoVista(usuario.id, dados);
+  }, [usuario, dados]);
+
+  // Sempre busca a versão atual (a prefeitura pode ter mudado o status depois da lista carregar)
+  useEffect(() => {
+    if (!usuario || !id) return;
     let ativo = true;
     buscarSolicitacao(id)
       .then((s) => {
@@ -52,7 +41,7 @@ export default function Solicitacao() {
     return () => {
       ativo = false;
     };
-  }, [id, usuario, state]);
+  }, [id, usuario]);
 
   async function cancelar() {
     if (!dados || !usuario) return;
@@ -72,14 +61,19 @@ export default function Solicitacao() {
 
   if (!usuario) return <SemSessao />;
 
-  const textos = dados ? TEXTOS[dados.status] : null;
+  const textos = dados ? STATUS[dados.status] : null;
   const item = dados?.itens?.[0];
   const residuo = item ? infoResiduo(item.tipoResiduo) : undefined;
 
   return (
     <main className="tela tela--solicitar">
       <header className="topo">
-        <Marca />
+        <div className="topo__inicio">
+          <button type="button" className="topo__voltar" onClick={() => navigate(ROTA_PAINEL_CIDADAO)} aria-label="Voltar para o painel">
+            <IconeVoltar />
+          </button>
+          <Marca />
+        </div>
         <div className="topo__usuario-bloco">
         <NotificacaoBell usuarioId={usuario.id} />
         <button type="button" className="topo__sair" onClick={sair}>
@@ -97,8 +91,8 @@ export default function Solicitacao() {
       {!dados && erro && (
         <div className="bloco bloco--16">
           <Erro mensagem={erro} />
-          <button type="button" className="botao botao--secundario" onClick={() => navigate('/solicitar')}>
-            Nova solicitação
+          <button type="button" className="botao botao--secundario" onClick={() => navigate(ROTA_PAINEL_CIDADAO)}>
+            Voltar ao painel
           </button>
         </div>
       )}
@@ -134,9 +128,9 @@ export default function Solicitacao() {
               </div>
             )}
             {dados.enderecoColeta?.bairro && <p className="resumo__info">{dados.enderecoColeta.bairro}</p>}
-            {dados.status === 'AGENDADA' && dados.dataAgendada && <p className="resumo__info">Coleta marcada para {formatarData(dados.dataAgendada)}</p>}
+            {dados.status === 'AGENDADA' && dados.dataAgendada && <p className="resumo__info">Coleta marcada para {formatarDataHora(dados.dataAgendada)}</p>}
             {dados.status === 'REJEITADA' && dados.motivoRejeicao && <p className="resumo__info">Motivo: {dados.motivoRejeicao}</p>}
-            <p className="resumo__data">{formatarData(dados.dataSolicitacao)}</p>
+            <p className="resumo__data">{formatarDataHora(dados.dataSolicitacao)}</p>
           </section>
 
           <Erro mensagem={erro} />
@@ -150,11 +144,9 @@ export default function Solicitacao() {
             </div>
           )}
 
-          {ENCERRADAS.includes(dados.status) && (
-            <button type="button" className="botao botao--secundario" onClick={() => navigate('/solicitar')}>
-              Voltar à solicitação
-            </button>
-          )}
+          <button type="button" className="botao botao--secundario" onClick={() => navigate(ROTA_PAINEL_CIDADAO)}>
+            Voltar ao painel
+          </button>
         </div>
       )}
     </main>

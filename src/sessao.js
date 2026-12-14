@@ -9,7 +9,10 @@ export const CHAVE_SESSAO = 'ecociclo.usuario';
 /** Rotas principais da aplicação. */
 export const ROTA_LOGIN = '/login';
 export const ROTA_CADASTRO = '/cadastro';
+export const ROTA_RECUPERAR_SENHA = '/recuperar-senha';
 export const ROTA_SOLICITAR = '/solicitar';
+/** Painel do cidadão: tela inicial do morador depois do login ou do cadastro. */
+export const ROTA_PAINEL_CIDADAO = '/painel';
 export const ROTA_PREFEITURA = '/prefeitura';
 
 export function salvarUsuario(usuario) {

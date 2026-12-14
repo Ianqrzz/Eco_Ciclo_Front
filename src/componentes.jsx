@@ -37,6 +37,48 @@ export function IconeOlho({ visivel }) {
   );
 }
 
+/** Seta do botão de voltar no topo das telas. */
+export function IconeVoltar() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="19" y1="12" x2="5" y2="12" />
+      <polyline points="12 19 5 12 12 5" />
+    </svg>
+  );
+}
+
+/** Rótulo + campo de senha com o botão "Mostrar/Ocultar". */
+export function CampoSenha({ id, rotulo, valor, onChange, placeholder, autoComplete = 'current-password' }) {
+  const [visivel, setVisivel] = useState(false);
+
+  return (
+    <div className="bloco bloco--6">
+      <label className="rotulo" htmlFor={id}>
+        {rotulo}
+      </label>
+      <div className="campo-senha">
+        <input
+          id={id}
+          type={visivel ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          value={valor}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          className="campo-senha__alternar"
+          onClick={() => setVisivel((v) => !v)}
+          aria-label={visivel ? `Ocultar ${rotulo.replace(' *', '').toLowerCase()}` : `Mostrar ${rotulo.replace(' *', '').toLowerCase()}`}
+        >
+          <IconeOlho visivel={visivel} />
+          <span>{visivel ? 'Ocultar' : 'Mostrar'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Marca() {
   return (
     <div className="marca">
