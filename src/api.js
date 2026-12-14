@@ -1,4 +1,5 @@
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+// Em produção (Vercel) vem da variável VITE_API_URL; a barra final é removida para não gerar "//".
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
 
 /*
 - Valores aceitos pelo backend (módulo "solicitacao"):
