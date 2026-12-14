@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, loginUsuario } from '../api';
 import { Erro, IconeOlho, Marca } from '../componentes';
-import { ROTA_CADASTRO, ROTA_PREFEITURA, ROTA_RECUPERAR_SENHA, ROTA_SOLICITAR, salvarUsuario } from '../sessao';
+import { ROTA_CADASTRO, ROTA_PAINEL_CIDADAO, ROTA_PREFEITURA, ROTA_RECUPERAR_SENHA, salvarUsuario } from '../sessao';
 
 /** Perfis aceitos pelo backend (enum PerfilUsuario). */
 const PERFIS = [
@@ -67,7 +67,7 @@ export default function Login() {
       }
 
       salvarUsuario(usuario);
-      navigate(ehPrefeitura ? ROTA_PREFEITURA : ROTA_SOLICITAR, { replace: true });
+      navigate(ehPrefeitura ? ROTA_PREFEITURA : ROTA_PAINEL_CIDADAO, { replace: true });
     } catch (err) {
       console.error('Erro no login:', err);
       setErro(err instanceof ApiError ? err.message : (err?.message ?? 'Não foi possível entrar. Tente novamente.'));
