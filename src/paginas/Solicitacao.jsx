@@ -15,7 +15,7 @@ const TEXTOS = {
   AGENDADA: { titulo: 'Coleta agendada', texto: 'Sua coleta tem data marcada. O cancelamento não está mais disponível.', selo: 'Agendada', tom: 'aceita' },
   EM_ANDAMENTO: { titulo: 'Coleta a caminho', texto: 'A equipe está a caminho para recolher o material.', selo: 'Em andamento', tom: 'aceita' },
   CONCLUIDA: { titulo: 'Coleta concluída', texto: 'Seu resíduo já ganhou um novo destino. Obrigado!', selo: 'Concluída', tom: 'aceita' },
-  CANCELADA: { titulo: 'Solicitação cancelada', texto: 'Tudo certo. Nenhum coletor havia aceitado sua solicitação.', selo: 'Cancelada', tom: 'cancelada' },
+  CANCELADA: {titulo: 'Solicitação cancelada',texto: 'Esta solicitação foi cancelada.',selo: 'Cancelada',tom: 'cancelada',},
   REJEITADA: { titulo: 'Solicitação recusada', texto: 'A prefeitura não pôde atender esta solicitação.', selo: 'Recusada', tom: 'cancelada' },
 };
 
@@ -135,7 +135,8 @@ export default function Solicitacao() {
             )}
             {dados.enderecoColeta?.bairro && <p className="resumo__info">{dados.enderecoColeta.bairro}</p>}
             {dados.status === 'AGENDADA' && dados.dataAgendada && <p className="resumo__info">Coleta marcada para {formatarData(dados.dataAgendada)}</p>}
-            {dados.status === 'REJEITADA' && dados.motivoRejeicao && <p className="resumo__info">Motivo: {dados.motivoRejeicao}</p>}
+            {dados.status === 'REJEITADA' && dados.motivoRejeicao && (<p className="resumo__info">Motivo: {dados.motivoRejeicao}</p>)}
+            {dados.status === 'CANCELADA' && dados.motivoCancelamento && (<p className="resumo__info">Motivo do cancelamento: {dados.motivoCancelamento}</p>)}
             <p className="resumo__data">{formatarData(dados.dataSolicitacao)}</p>
           </section>
 

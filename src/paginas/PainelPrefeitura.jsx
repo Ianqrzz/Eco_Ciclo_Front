@@ -10,7 +10,7 @@ import {
   obterEstatisticasPrefeitura,
   rejeitarSolicitacaoPrefeitura,
 } from '../api';
-import { Erro, Icone, Marca, SemSessaoPrefeitura } from '../componentes';
+import { Erro, Icone, Marca, NotificacaoBell, SemSessaoPrefeitura } from '../componentes';
 import { infoResiduo, RESIDUOS } from '../residuos';
 import {
   lerUsuarioPrefeitura,
@@ -313,6 +313,7 @@ export default function PainelPrefeitura() {
           <span className="topo__cidade">IRECÊ · BA · PREFEITURA</span>
         </div>
         <div className="topo__usuario-bloco">
+          <NotificacaoBell usuarioId={usuario.id} />
           <span className="painel-topo__usuario">
             <strong>{usuario.nome}</strong> ({usuario.perfil === 'PREFEITURA' ? 'Prefeitura' : 'Equipe Municipal'})
           </span>
