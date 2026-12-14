@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { ApiError, criarSolicitacao } from '../api';
 import camera from '../assets/icons/camera.svg';
 import localizar from '../assets/icons/localizar.svg';
-import { Erro, Icone, Marca, NotificacaoBell, SemSessao } from '../componentes';
+import { Erro, Icone, IconeVoltar, Marca, NotificacaoBell, SemSessao } from '../componentes';
 import { cepEmIrece, descobrirEndereco, formatarCep, obterPosicao } from '../localizacao';
 import { LIMITE_ENTULHO_M3, RESIDUOS, infoResiduo } from '../residuos';
-import { lerUsuario, sair } from '../sessao';
+import { ROTA_PAINEL_CIDADAO, lerUsuario, sair } from '../sessao';
 
 
 const TAMANHO_MAXIMO_FOTO = 5 * 1024 * 1024;
@@ -120,7 +120,8 @@ export default function SolicitarColeta() {
         },
         foto,
       });
-      navigate(`/solicitacao/${criada.id}`, { state: { solicitacao: criada } });
+      // Solicitação enviada: volta para o painel do cidadão com o protocolo em destaque
+      navigate(ROTA_PAINEL_CIDADAO, { replace: true, state: { criada: criada.protocolo } });
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : 'Não foi possível enviar a solicitação.');
       setEnviando(false);
@@ -140,7 +141,12 @@ export default function SolicitarColeta() {
   return (
     <main className="tela tela--solicitar">
       <header className="topo">
-        <Marca />
+        <div className="topo__inicio">
+          <button type="button" className="topo__voltar" onClick={() => navigate(ROTA_PAINEL_CIDADAO)} aria-label="Voltar para o painel">
+            <IconeVoltar />
+          </button>
+          <Marca />
+        </div>
         <div className="topo__usuario-bloco">
         <NotificacaoBell usuarioId={usuario.id} />
         <button type="button" className="topo__sair" onClick={sair}>

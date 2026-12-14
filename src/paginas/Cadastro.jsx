@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError, cadastrarMorador } from '../api';
+import { ApiError, cadastrarMorador, loginUsuario } from '../api';
 import { Erro, IconeOlho, IconeVoltar } from '../componentes';
-import { ROTA_LOGIN } from '../sessao';
+import { ROTA_LOGIN, ROTA_PAINEL_CIDADAO, salvarUsuario } from '../sessao';
 import { MENSAGEM_REGRA_SENHA, REGRA_EMAIL, REGRA_SENHA } from '../validacao';
 
 const EXEMPLO = {
@@ -73,7 +73,15 @@ export default function Cadastro() {
     setEnviando(true);
     try {
       await cadastrarMorador({ nome: nome.trim(), email: email.trim(), senha, telefone });
-      navigate(ROTA_LOGIN, { replace: true });
+      // Conta criada: já entra e vai direto para o painel do cidadão.
+      // Se o login automático falhar, a conta existe: basta entrar pela tela de login.
+      const usuario = await loginUsuario({ email: email.trim(), senha }).catch(() => null);
+      if (usuario && typeof usuario === 'object' && usuario.perfil === 'MORADOR') {
+        salvarUsuario(usuario);
+        navigate(ROTA_PAINEL_CIDADAO, { replace: true });
+      } else {
+        navigate(ROTA_LOGIN, { replace: true });
+      }
     } catch (err) {
       console.error('Erro no cadastro:', err);
       setErro(err instanceof ApiError ? err.message : 'Não foi possível criar a conta. Tente novamente.');

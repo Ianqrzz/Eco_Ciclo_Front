@@ -65,6 +65,15 @@ export function buscarSolicitacao(id) {
   return requisicao(`/api/v1/solicitacoes-coleta/${id}`);
 }
 
+/**
+ * Solicitações do próprio morador, mais recentes primeiro (painel do cidadão).
+ * O backend devolve uma página ({ content, page }); aqui volta só a lista.
+ */
+export async function listarSolicitacoesMorador(moradorId) {
+  const pagina = await requisicao(`/api/v1/solicitacoes-coleta/morador/${moradorId}?size=100&sort=dataSolicitacao,desc`);
+  return pagina?.content ?? [];
+}
+
 export function cancelarSolicitacao(id, moradorId) {
   return requisicao(`/api/v1/solicitacoes-coleta/${id}/cancelar?moradorId=${moradorId}`, { method: 'PATCH' });
 }
