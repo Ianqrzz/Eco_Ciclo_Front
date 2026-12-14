@@ -113,6 +113,7 @@ button { cursor: pointer; }
 /* ---------- Botões ---------- */
 
 .botao {
+  text-decoration: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1037,4 +1038,69 @@ button { cursor: pointer; }
   font-size: 11px;
   font-weight: 600;
   color: var(--primary);
+}
+/* ---------- Painel do cidadão ---------- */
+
+/* Cabeçalho com botão de voltar antes da marca (detalhe e solicitar) */
+.topo__inicio { display: flex; align-items: center; gap: 4px; }
+
+.mensagem--sucesso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--tint);
+  color: var(--dark);
+}
+
+.mensagem__fechar {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Painel do cidadão: mesma estrutura do painel da prefeitura, com poucos ajustes */
+.painel-cidadao__intro { margin-top: 12px; }
+
+.painel-cidadao__titulo { margin-top: 4px; font-size: 24px; }
+
+.painel-cabecalho__acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.painel-cabecalho__acoes .botao,
+.painel-paginacao__botao { width: auto; height: 40px; padding: 10px 18px; }
+
+.painel-cidadao__novidades { color: var(--primary); font-weight: 600; }
+
+.painel-cidadao__vazio { gap: 6px; padding: 36px 16px; text-align: center; }
+
+.painel-cidadao__agendada { color: var(--primary); font-weight: 600; }
+
+.painel-card-item__protocolo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.painel-card-item__material { padding: 3px 8px; font-size: 11px; }
+
+.painel-card-item--cidadao { justify-content: flex-start; }
+
+.painel-card-item--cidadao .painel-card-item__rodape { margin-top: auto; }
+
+.painel-card-item--atualizada { border-color: var(--primary); box-shadow: 0 0 0 3px var(--tint); }
+
+.selo-novidade {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--white);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* No celular os botões do cabeçalho ocupam a largura toda */
+@media (max-width: 560px) {
+  .painel-cabecalho__acoes { width: 100%; }
+  .painel-cabecalho__acoes .botao { flex: 1; }
 }
